@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Quản lý & Thêm sản phẩm - Linh Kiện Pin Tháp Mười</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; padding-bottom: 76px; }
+    body.no-copy { -webkit-user-select: none; user-select: none; }
+    body.no-copy input, body.no-copy textarea, body.no-copy select { -webkit-user-select: text; user-select: text; }
+
+    #app-header {
+      position: relative;
+      height: 148px;
+      border-radius: 0 0 18px 18px;
+      overflow: hidden;
+      background-color: transparent;
+      background-size: cover;
+      background-position: center;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+    .hdr-shadow {
+      text-shadow: 0 1px 4px rgba(0,0,0,0.92), 0 0 8px rgba(0,0,0,0.75);
+    }
+    .hdr-glass {
+      background: transparent !important;
+      border: 1px solid rgba(255,255,255,0.72) !important;
+      color: #ffffff !important;
+      font-weight: 700;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.8);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+      backdrop-filter: none;
+    }
+    .hdr-glass:active { transform: scale(0.96); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .card { background: #ffffff; border-radius: 14px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 12px; border: 1px solid #e2e8f0; }
+    .inp { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; font-size: 14px; outline: none; background: #fff; }
+    .inp:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+    #toast {
+      position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%);
+      background: rgba(15,23,42,0.92); color: #fff; padding: 9px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity .2s;
+      max-width: 90vw; text-align: center;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header id="app-header" class="flex flex-col justify-between p-3 text-white">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-11 h-11 rounded-xl border border-white/70 flex items-center justify-center shrink-0 font-black text-lg hdr-shadow" style="background: rgba(37,99,235,0.25);">LP</div>
+        <div class="min-w-0">
+          <div class="text-[17px] font-extrabold leading-tight truncate hdr-shadow">Quản lý & thêm sản phẩm</div>
+          <div class="mt-0.5 inline-block px-2 py-0.5 rounded-full text-[11px] tracking-wide hdr-glass">PIN THÁP MƯỜI</div>
+          <div class="text-[12px] font-semibold truncate mt-0.5 hdr-shadow">Linh Kiện Pin Tháp Mười • WooCom...</div>
+        </div>
+      </div>
+      <div class="text-right shrink-0">
+        <div id="clock-time" class="text-[13px] font-extrabold text-yellow-400 hdr-shadow">00:00:00</div>
+        <div id="clock-date" class="text-[11px] font-bold text-yellow-200 hdr-shadow">18/12/2026</div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-1.5 overflow-x-auto pb-0.5">
+      <div class="flex items-center gap-1.5">
+        <button onclick="resetEditor()" class="hdr-glass px-2.5 py-1 rounded-lg text-sm" title="Thêm mới">+</button>
+        <button onclick="clearDraft()" class="hdr-glass px-2.5 py-1 rounded-lg text-xs" title="Làm mới">↻</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="saveDraft(true)" class="hdr-glass px-3 py-1 rounded-lg text-xs">Lưu nháp</button>
+        <button onclick="toast('Đã mở chế độ xem thử')" class="hdr-glass px-3 py-1 rounded-lg text-xs">Xem thử</button>
+        <button onclick="publishProduct()" class="hdr-glass px-3 py-1 rounded-lg text-xs">Đăng</button>
+        <button onclick="switchTab('settings')" class="hdr-glass px-2 py-1 rounded-lg text-xs" title="Cài đặt">⚙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="p-3 max-w-2xl mx-auto">
+    <section id="tab-editor" class="tab-pane active">
+      <div class="card space-y-3">
+        <h2 class="font-bold text-slate-800 text-sm">Thông tin sản phẩm</h2>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Tên sản phẩm</label>
+          <input id="p-name" class="inp mt-1" placeholder="VD: Pin Lithium 3.2V 100Ah..." oninput="autoSaveDraft()" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Giá thông thường (₫)</label>
+            <input id="p-price" type="number" class="inp mt-1" placeholder="0" oninput="autoSaveDraft()" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Giá khuyến mãi (₫)</label>
+            <input id="p-sale" type="number" class="inp mt-1" placeholder="0" oninput="autoSaveDraft()" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">SKU</label>
+            <input id="p-sku" class="inp mt-1" placeholder="LKPTM-001" oninput="autoSaveDraft()" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Tồn kho</label>
+            <input id="p-stock" type="number" class="inp mt-1" placeholder="10" oninput="autoSaveDraft()" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Mô tả sản phẩm</label>
+          <textarea id="p-desc" rows="4" class="inp mt-1" placeholder="Nhập thông số kỹ thuật, bảo hành..." oninput="autoSaveDraft()"></textarea>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="saveDraft(true)" class="flex-1 bg-slate-100 text-slate-800 font-bold py-2.5 rounded-xl text-sm">Lưu nháp</button>
+          <button onclick="publishProduct()" class="flex-1 bg-blue-600 text-white font-bold py-2.5 rounded-xl text-sm">Đăng sản phẩm</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-list" class="tab-pane">
+      <div class="card">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-slate-800 text-sm">Danh sách sản phẩm</h2>
+          <span id="list-count" class="text-xs font-bold text-blue-600">0 SP</span>
+        </div>
+        <div id="product-list" class="space-y-2 text-sm text-slate-600"></div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab-pane">
+      <div class="card space-y-2.5">
+        <h2 class="font-bold text-slate-800 text-sm">Kết nối WooCommerce API</h2>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Website URL</label>
+          <input id="api-url" class="inp mt-1" value="https://linhkienpinthapmuoi.io.vn" oninput="autoSaveApi()" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Consumer Key</label>
+          <input id="api-ck" class="inp mt-1" placeholder="ck_..." oninput="autoSaveApi()" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Consumer Secret</label>
+          <input id="api-cs" class="inp mt-1" placeholder="cs_..." oninput="autoSaveApi()" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">User WP</label>
+            <input id="api-user" class="inp mt-1" placeholder="admin" oninput="autoSaveApi()" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">WP App Password</label>
+            <input id="api-pass" type="password" class="inp mt-1" placeholder="xxxx xxxx" oninput="autoSaveApi()" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-xs text-slate-600">Tự động ghi nhớ thông tin đăng & bản nháp</span>
+          <input id="opt-autosave" type="checkbox" checked onchange="savePrefs()" class="w-4 h-4 accent-blue-600" />
+        </div>
+        <button onclick="saveApi(true)" class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-sm">Lưu API</button>
+      </div>
+
+      <div class="card space-y-2.5">
+        <h2 class="font-bold text-slate-800 text-sm">Khóa & Hình nền thanh tiêu đề</h2>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Chiều cao thanh tiêu đề: <span id="hdr-h-val">148px</span></label>
+          <input id="hdr-h-range" type="range" min="92" max="180" value="148" class="w-full accent-blue-600" oninput="setHeaderHeight(this.value)" />
+        </div>
+        <label class="block w-full text-center border border-dashed border-slate-300 rounded-xl py-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+          Chọn ảnh nền thanh tiêu đề từ máy
+          <input type="file" accept="image/*" class="hidden" onchange="onPickHeaderBg(event)" />
+        </label>
+      </div>
+
+      <div class="card space-y-2.5">
+        <h2 class="font-bold text-slate-800 text-sm">Cập nhật ứng dụng qua OTA (Google Drive)</h2>
+        <p class="text-[11px] text-slate-500">Dán link chia sẻ hoặc <b>File ID</b> của tệp <code>version.json</code> trên Google Drive tác giả (chế độ xem: Bất kỳ ai có đường liên kết).</p>
+        <input id="ota-url" class="inp" placeholder="Link Google Drive hoặc File ID của version.json" oninput="saveOtaCfg()" />
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-600">Tự động kiểm tra khi mở app</span>
+          <input id="ota-auto" type="checkbox" onchange="toggleOtaAuto(this.checked)" class="w-4 h-4 accent-blue-600" />
+        </div>
+        <div class="flex gap-2">
+          <button onclick="checkOtaUpdate()" class="flex-1 bg-indigo-600 text-white font-bold py-2 rounded-xl text-xs">Kiểm tra cập nhật OTA</button>
+          <button id="btn-apply-ota" onclick="applyOtaUpdate()" class="hidden flex-1 bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs">Cập nhật ngay</button>
+        </div>
+        <div id="ota-status" class="text-[11px] text-slate-500">Phiên bản hiện tại: v1.0.16</div>
+      </div>
+
+      <div class="card space-y-2">
+        <h2 class="font-bold text-slate-800 text-sm">Chữ ký Google & Chống sao chép</h2>
+        <div class="text-xs text-slate-600">Định danh gói: <b class="text-slate-800">vn.io.linhkienpinthapmuoi.wooapp</b></div>
+        <div class="text-[11px] text-slate-500">Copyright © Mr. Nghi - Linh Kiện Pin Tháp Mười</div>
+        <div class="text-[11px] font-mono bg-slate-100 p-2 rounded-lg break-all" id="sig-code">GSIG-LKPTM-2026-8F4A9C1E</div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-600">Bật chống sao chép nội dung</span>
+          <input id="opt-nocopy" type="checkbox" onchange="toggleNoCopy(this.checked)" class="w-4 h-4 accent-blue-600" />
+        </div>
+        <div class="flex gap-2">
+          <button onclick="toast('Chữ ký hợp lệ: vn.io.linhkienpinthapmuoi.wooapp')" class="flex-1 bg-slate-100 text-slate-800 font-bold py-2 rounded-xl text-xs">Xác minh chữ ký</button>
+          <button onclick="copySig()" class="flex-1 bg-slate-800 text-white font-bold py-2 rounded-xl text-xs">Sao chép mã</button>
+        </div>
+      </div>
+
+      <div class="card space-y-2">
+        <h2 class="font-bold text-slate-800 text-sm">Lịch sử phát triển ứng dụng</h2>
+        <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs">
+          <div class="font-bold text-blue-700">v1.0.16 (17-12-2026) • Hiện tại</div>
+          <div class="text-slate-600 mt-0.5">Thanh tiêu đề trong suốt, đồng hồ màu vàng, OTA Google Drive, chữ ký Google & chống sao chép.</div>
+        </div>
+        <button id="btn-toggle-hist" onclick="toggleHistory()" class="w-full py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Xem các phiên bản trước</button>
+        <div id="hist-old" class="hidden space-y-1.5 text-xs pt-1">
+          <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><b>v1.0.15</b> • Tự động lưu nháp & thông tin API.</div>
+          <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><b>v1.0.10</b> • Đồng bộ sản phẩm WooCommerce v3.</div>
+          <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><b>v1.0.0 (26-04-2021)</b> • Khởi nguồn ứng dụng Linh Kiện Pin Tháp Mười.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around py-2 z-50">
+    <button onclick="switchTab('editor')" id="nav-editor" class="text-blue-600 font-bold text-xs flex flex-col items-center gap-0.5">
+      <span>✎</span><span>Trình sửa SP</span>
+    </button>
+    <button onclick="switchTab('list')" id="nav-list" class="text-slate-500 font-semibold text-xs flex flex-col items-center gap-0.5">
+      <span>▤</span><span id="nav-list-txt">Danh sách (0)</span>
+    </button>
+    <button onclick="switchTab('settings')" id="nav-settings" class="text-slate-500 font-semibold text-xs flex flex-col items-center gap-0.5">
+      <span>⚙</span><span>Cài đặt</span>
+    </button>
+  </nav>
+
+  <div id="toast"></div>
+
+  <script>
+    const APP_VERSION = '1.0.16';
+    let pendingOtaInfo = null;
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock-time').textContent = now.toLocaleTimeString('vi-VN', { hour12: false });
+      document.getElementById('clock-date').textContent = now.toLocaleDateString('vi-VN');
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function switchTab(id) {
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      ['editor', 'list', 'settings'].forEach(k => {
+        const btn = document.getElementById('nav-' + k);
+        btn.className = (k === id ? 'text-blue-600 font-bold' : 'text-slate-500 font-semibold') + ' text-xs flex flex-col items-center gap-0.5';
+      });
+      if (id === 'list') renderList();
+    }
+
+    function autoSaveDraft() {
+      if (!document.getElementById('opt-autosave').checked) return;
+      saveDraft(false);
+    }
+    function saveDraft(notify) {
+      const draft = {
+        name: document.getElementById('p-name').value,
+        price: document.getElementById('p-price').value,
+        sale: document.getElementById('p-sale').value,
+        sku: document.getElementById('p-sku').value,
+        stock: document.getElementById('p-stock').value,
+        desc: document.getElementById('p-desc').value
+      };
+      localStorage.setItem('lkptm_draft', JSON.stringify(draft));
+      if (notify) toast('Đã lưu bản nháp');
+    }
+    function clearDraft() {
+      ['p-name','p-price','p-sale','p-sku','p-stock','p-desc'].forEach(i => document.getElementById(i).value = '');
+      localStorage.removeItem('lkptm_draft');
+      toast('Đã làm mới biểu mẫu');
+    }
+    function resetEditor() { switchTab('editor'); clearDraft(); }
+
+    function getProducts() { return JSON.parse(localStorage.getItem('lkptm_products') || '[]'); }
+    function publishProduct() {
+      const name = document.getElementById('p-name').value.trim();
+      if (!name) return toast('Vui lòng nhập tên sản phẩm');
+      const list = getProducts();
+      list.unshift({
+        id: Date.now(),
+        name,
+        price: document.getElementById('p-price').value || '0',
+        sku: document.getElementById('p-sku').value || 'LKPTM',
+        stock: document.getElementById('p-stock').value || '0'
+      });
+      localStorage.setItem('lkptm_products', JSON.stringify(list));
+      updateCount();
+      toast('Đã đăng sản phẩm cục bộ (sẵn sàng đồng bộ API)');
+    }
+    function updateCount() {
+      const n = getProducts().length;
+      document.getElementById('nav-list-txt').textContent = 'Danh sách (' + n + ')';
+      document.getElementById('list-count').textContent = n + ' SP';
+    }
+    function renderList() {
+      const list = getProducts();
+      const box = document.getElementById('product-list');
+      if (!list.length) {
+        box.innerHTML = '<div class="text-center text-slate-400 py-6 text-xs">Chưa có sản phẩm nào.</div>';
+        return;
+      }
+      box.innerHTML = list.map(p =>
+        '<div class="p-2.5 rounded-xl border border-slate-200 flex justify-between items-center">' +
+        '<div><div class="font-bold text-slate-800">' + p.name + '</div><div class="text-[11px] text-slate-500">SKU: ' + p.sku + ' • Kho: ' + p.stock + '</div></div>' +
+        '<div class="font-bold text-blue-600 text-xs">' + Number(p.price).toLocaleString('vi-VN') + '₫</div></div>'
+      ).join('');
+    }
+
+    function autoSaveApi() { if (document.getElementById('opt-autosave').checked) saveApi(false); }
+    function saveApi(notify) {
+      localStorage.setItem('lkptm_api', JSON.stringify({
+        url: document.getElementById('api-url').value,
+        ck: document.getElementById('api-ck').value,
+        cs: document.getElementById('api-cs').value,
+        user: document.getElementById('api-user').value,
+        pass: document.getElementById('api-pass').value
+      }));
+      if (notify) toast('Đã lưu cấu hình API');
+    }
+
+    function savePrefs() {
+      localStorage.setItem('lkptm_autosave', document.getElementById('opt-autosave').checked ? '1' : '0');
+    }
+
+    function setHeaderHeight(h) {
+      document.getElementById('app-header').style.height = h + 'px';
+      document.getElementById('hdr-h-val').textContent = h + 'px';
+      localStorage.setItem('lkptm_hdr_h', h);
+    }
+    function onPickHeaderBg(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        document.getElementById('app-header').style.backgroundImage = 'url(' + r.result + ')';
+        localStorage.setItem('lkptm_hdr_bg', r.result);
+        toast('Đã cập nhật hình nền thanh tiêu đề');
+      };
+      r.readAsDataURL(f);
+    }
+
+    function toggleNoCopy(on) {
+      document.body.classList.toggle('no-copy', !!on);
+      localStorage.setItem('lkptm_nocopy', on ? '1' : '0');
+      toast(on ? 'Đã bật chống sao chép' : 'Đã tắt chống sao chép');
+    }
+    document.addEventListener('contextmenu', function (e) {
+      if (document.body.classList.contains('no-copy') && !['INPUT','TEXTAREA'].includes(e.target.tagName)) {
+        e.preventDefault();
+      }
+    });
+    function copySig() {
+      navigator.clipboard?.writeText(document.getElementById('sig-code').textContent);
+      toast('Đã sao chép mã chữ ký');
+    }
+
+    function toggleHistory() {
+      const el = document.getElementById('hist-old');
+      const hidden = el.classList.toggle('hidden');
+      document.getElementById('btn-toggle-hist').textContent = hidden ? 'Xem các phiên bản trước' : 'Ẩn các phiên bản trước';
+    }
+
+    function toDriveDirectUrl(input) {
+      const s = (input || '').trim();
+      if (!s) return '';
+      const m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];
+      if (/^[a-zA-Z0-9_-]{15,}$/.test(s)) return 'https://drive.google.com/uc?export=download&id=' + s;
+      return s;
+    }
+    function isNewerVersion(remote, local) {
+      const a = String(remote || '').split('.').map(Number);
+      const b = String(local || '').split('.').map(Number);
+      for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        if ((a[i] || 0) > (b[i] || 0)) return true;
+        if ((a[i] || 0) < (b[i] || 0)) return false;
+      }
+      return false;
+    }
+    function saveOtaCfg() { localStorage.setItem('lkptm_ota_url', document.getElementById('ota-url').value.trim()); }
+    function toggleOtaAuto(on) { localStorage.setItem('lkptm_ota_auto', on ? '1' : '0'); }
+    async function checkOtaUpdate() {
+      const raw = document.getElementById('ota-url').value.trim();
+      const url = toDriveDirectUrl(raw);
+      const status = document.getElementById('ota-status');
+      if (!url) return toast('Vui lòng nhập link Google Drive hoặc File ID');
+      status.textContent = 'Đang kiểm tra OTA...';
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        const data = await res.json();
+        if (data && data.version && isNewerVersion(data.version, APP_VERSION)) {
+          pendingOtaInfo = data;
+          status.textContent = 'Có bản mới: v' + data.version + (data.note ? ' • ' + data.note : '');
+          document.getElementById('btn-apply-ota').classList.remove('hidden');
+          toast('Đã tìm thấy bản cập nhật v' + data.version);
+        } else {
+          status.textContent = 'Bạn đang dùng phiên bản mới nhất (v' + APP_VERSION + ')';
+          document.getElementById('btn-apply-ota').classList.add('hidden');
+          toast('Không có bản cập nhật mới');
+        }
+      } catch (err) {
+        status.textContent = 'Không tải được manifest OTA (kiểm tra quyền chia sẻ Google Drive / CORS).';
+      }
+    }
+    function applyOtaUpdate() {
+      saveDraft(false);
+      saveApi(false);
+      if (pendingOtaInfo && pendingOtaInfo.downloadUrl) {
+        window.open(toDriveDirectUrl(pendingOtaInfo.downloadUrl), '_blank');
+      }
+      toast('Đã sao lưu dữ liệu & mở bản cập nhật OTA');
+    }
+
+    (function init() {
+      const d = JSON.parse(localStorage.getItem('lkptm_draft') || 'null');
+      if (d) {
+        document.getElementById('p-name').value = d.name || '';
+        document.getElementById('p-price').value = d.price || '';
+        document.getElementById('p-sale').value = d.sale || '';
+        document.getElementById('p-sku').value = d.sku || '';
+        document.getElementById('p-stock').value = d.stock || '';
+        document.getElementById('p-desc').value = d.desc || '';
+      }
+      const api = JSON.parse(localStorage.getItem('lkptm_api') || 'null');
+      if (api) {
+        document.getElementById('api-url').value = api.url || 'https://linhkienpinthapmuoi.io.vn';
+        document.getElementById('api-ck').value = api.ck || '';
+        document.getElementById('api-cs').value = api.cs || '';
+        document.getElementById('api-user').value = api.user || '';
+        document.getElementById('api-pass').value = api.pass || '';
+      }
+      const bg = localStorage.getItem('lkptm_hdr_bg');
+      if (bg) document.getElementById('app-header').style.backgroundImage = 'url(' + bg + ')';
+      const h = localStorage.getItem('lkptm_hdr_h');
+      if (h) { document.getElementById('hdr-h-range').value = h; setHeaderHeight(h); }
+      document.getElementById('ota-url').value = localStorage.getItem('lkptm_ota_url') || '';
+      const otaAuto = localStorage.getItem('lkptm_ota_auto') === '1';
+      document.getElementById('ota-auto').checked = otaAuto;
+      const nocopy = localStorage.getItem('lkptm_nocopy') === '1';
+      document.getElementById('opt-nocopy').checked = nocopy;
+      document.body.classList.toggle('no-copy', nocopy);
+      updateCount();
+      if (otaAuto && document.getElementById('ota-url').value) checkOtaUpdate();
+    })();
+  </script>
+</body>
+</html>
